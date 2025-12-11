@@ -4,6 +4,7 @@ import * as cdk from 'aws-cdk-lib';
 
 import { getConfig, stackName } from '../lib/config';
 import { DatabaseStack } from '../lib/database-stack';
+import { AuthStack } from '../lib/auth-stack';
 
 const app = new cdk.App();
 
@@ -39,15 +40,22 @@ const databaseStack = new DatabaseStack(app, stackName('Database', config), {
   description: 'Event Registration System - DynamoDB Tables',
 });
 
-// Future stacks will be added here:
-// - AuthStack (Task 1.4)
-// - ApiStack (Task 2.1)
-// - WafStack (Task 2.2)
-// - FrontendStack (Task 6.x)
+// Auth Stack
+const authStack = new AuthStack(app, stackName('Auth', config), {
+  config,
+  env,
+  description: 'Event Registration System - Cognito Authentication',
+});
+
+// Future stacks:
+// - ApiStack (Task 2.1) - depends on databaseStack and authStack
+// - WafStack (Task 2.2) - depends on apiStack
+// - FrontendStack - depends on apiStack and authStack
 
 console.log('\n📋 Stacks to deploy:');
 console.log(`  - ${stackName('Database', config)}`);
+console.log(`  - ${stackName('Auth', config)}`);
 console.log('\n');
 
 // Export for reference
-export { config, env, databaseStack };
+export { config, env, databaseStack, authStack };
