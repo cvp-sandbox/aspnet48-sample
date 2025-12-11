@@ -54,6 +54,9 @@ artifacts/
 **/bin/
 **/obj/
 
+# Exception: Allow CDK bin directory
+!infrastructure/cdk/bin/
+
 # Visual Studio profiler
 *.psess
 *.vsp
