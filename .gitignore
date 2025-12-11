@@ -10,6 +10,9 @@
 .vscode/
 _tmp/
 
+# Ignore CLAUDE.md as we will modify it for each persona
+CLAUDE.md
+
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
 
