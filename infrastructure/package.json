@@ -4,9 +4,14 @@
   "private": true,
   "scripts": {
     "build": "tsc",
+    "watch": "tsc -w",
     "cdk": "cdk",
     "synth": "cdk synth",
+    "synth:dev": "cdk synth -c environment=development",
+    "synth:staging": "cdk synth -c environment=staging",
+    "synth:prod": "cdk synth -c environment=production",
     "deploy": "cdk deploy --all",
+    "deploy:dev": "cdk deploy --all -c environment=development",
     "deploy:staging": "cdk deploy --all -c environment=staging",
     "deploy:prod": "cdk deploy --all -c environment=production",
     "diff": "cdk diff",
@@ -20,6 +25,7 @@
   "devDependencies": {
     "@types/node": "^20.11.0",
     "aws-cdk": "^2.130.0",
+    "ts-node": "^10.9.2",
     "typescript": "^5.4.0"
   }
 }
