@@ -17,3 +17,6 @@ export * from './repositories';
 
 // Re-export services
 export * from './services';
+
+// Re-export handlers
+export * from './handlers';
