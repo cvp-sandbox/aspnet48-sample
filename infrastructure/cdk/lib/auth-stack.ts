@@ -1,14 +1,13 @@
 import * as cdk from 'aws-cdk-lib';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
 import { BaseStack, BaseStackProps } from './base-stack';
 
 export interface AuthStackProps extends BaseStackProps {
-  // Lambda triggers will be added later
-  postConfirmationLambda?: lambda.IFunction;
-  preTokenGenerationLambda?: lambda.IFunction;
+  table: dynamodb.ITable;
 }
 
 export class AuthStack extends BaseStack {
@@ -23,6 +22,32 @@ export class AuthStack extends BaseStack {
 
   constructor(scope: Construct, id: string, props: AuthStackProps) {
     super(scope, id, props);
+
+    // Create Lambda functions for Cognito triggers
+    const postConfirmationFn = new lambda.Function(this, 'PostConfirmation', {
+      runtime: lambda.Runtime.NODEJS_20_X,
+      handler: 'handlers/triggers/postConfirmation.handler',
+      code: lambda.Code.fromAsset('../backend/dist'),
+      functionName: this.resourceName('post-confirmation'),
+      description: 'Cognito post-confirmation trigger for user setup',
+      timeout: cdk.Duration.seconds(30),
+      environment: {
+        DYNAMODB_TABLE_NAME: props.table.tableName,
+        AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1',
+      },
+    });
+
+    const preTokenGenerationFn = new lambda.Function(this, 'PreTokenGeneration', {
+      runtime: lambda.Runtime.NODEJS_20_X,
+      handler: 'handlers/triggers/preTokenGeneration.handler',
+      code: lambda.Code.fromAsset('../backend/dist'),
+      functionName: this.resourceName('pre-token-generation'),
+      description: 'Cognito pre-token-generation trigger for custom claims',
+      timeout: cdk.Duration.seconds(10),
+      environment: {
+        AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1',
+      },
+    });
 
     // Create User Pool
     this.userPool = new cognito.UserPool(this, 'UserPool', {
@@ -67,12 +92,32 @@ export class AuthStack extends BaseStack {
       // Email configuration
       email: cognito.UserPoolEmail.withCognito(),
 
-      // Lambda triggers (placeholders - will be connected later)
+      // Lambda triggers
       lambdaTriggers: {
-        postConfirmation: props.postConfirmationLambda,
-        preTokenGeneration: props.preTokenGenerationLambda,
+        postConfirmation: postConfirmationFn,
+        preTokenGeneration: preTokenGenerationFn,
       },
     });
+
+    // Grant permissions to Lambda functions
+
+    // Post-confirmation needs to:
+    // 1. Read/write to DynamoDB (create user profile)
+    // 2. Add users to Cognito groups
+    // 3. List users (to check if first user)
+    props.table.grantReadWriteData(postConfirmationFn);
+    postConfirmationFn.addToRolePolicy(new cdk.aws_iam.PolicyStatement({
+      effect: cdk.aws_iam.Effect.ALLOW,
+      actions: [
+        'cognito-idp:AdminAddUserToGroup',
+        'cognito-idp:ListUsers',
+        'cognito-idp:AdminListGroupsForUser',
+      ],
+      resources: [this.userPool.userPoolArn],
+    }));
+
+    // Add COGNITO_USER_POOL_ID to post-confirmation environment after user pool creation
+    postConfirmationFn.addEnvironment('COGNITO_USER_POOL_ID', this.userPool.userPoolId);
 
     // Create User Pool Domain for hosted UI
     this.userPoolDomain = this.userPool.addDomain('Domain', {

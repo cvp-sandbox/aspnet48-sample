@@ -125,3 +125,6 @@ export interface ApiGatewayEvent {
     };
   };
 }
+
+// Cognito trigger types
+export * from './cognito';

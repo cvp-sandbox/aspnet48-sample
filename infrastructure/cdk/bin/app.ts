@@ -41,12 +41,14 @@ const databaseStack = new DatabaseStack(app, stackName('Database', config), {
   description: 'Event Registration System - DynamoDB Tables',
 });
 
-// Auth Stack
+// Auth Stack (depends on Database for Lambda triggers)
 const authStack = new AuthStack(app, stackName('Auth', config), {
   config,
   env,
   description: 'Event Registration System - Cognito Authentication',
+  table: databaseStack.table,
 });
+authStack.addDependency(databaseStack);
 
 // API Stack
 const apiStack = new ApiStack(app, stackName('API', config), {

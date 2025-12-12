@@ -17,3 +17,7 @@ export * as registerHandler from './registrations/register';
 export * as cancelRegistrationHandler from './registrations/cancel';
 export * as listRegistrationsHandler from './registrations/list';
 export * as eventRegistrationsHandler from './registrations/eventRegistrations';
+
+// Cognito triggers
+export { handler as postConfirmationHandler } from './triggers/postConfirmation';
+export { handler as preTokenGenerationHandler } from './triggers/preTokenGeneration';
