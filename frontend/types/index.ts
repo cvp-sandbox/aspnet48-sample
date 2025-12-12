@@ -6,6 +6,11 @@ export interface User {
   email: string;
   username: string;
   roles: UserRole[];
+  createdAt?: string;
+}
+
+export interface UserWithRoles extends User {
+  createdAt: string;
 }
 
 export interface AuthState {
