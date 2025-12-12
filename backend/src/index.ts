@@ -11,3 +11,9 @@ export * from './utils/id';
 export * from './middleware/auth';
 export * from './middleware/validator';
 export * from './middleware/errorHandler';
+
+// Re-export repositories
+export * from './repositories';
+
+// Re-export services
+export * from './services';
