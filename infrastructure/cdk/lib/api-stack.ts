@@ -7,9 +7,32 @@ import { Construct } from 'constructs';
 
 import { BaseStack, BaseStackProps } from './base-stack';
 
+export interface LambdaFunctions {
+  // Event handlers
+  listEvents: lambda.IFunction;
+  getEvent: lambda.IFunction;
+  createEvent: lambda.IFunction;
+  updateEvent: lambda.IFunction;
+  deleteEvent: lambda.IFunction;
+  myEvents: lambda.IFunction;
+
+  // Registration handlers
+  register: lambda.IFunction;
+  cancelRegistration: lambda.IFunction;
+  listRegistrations: lambda.IFunction;
+  eventRegistrations: lambda.IFunction;
+
+  // Admin handlers
+  listUsers: lambda.IFunction;
+  getUser: lambda.IFunction;
+  addRole: lambda.IFunction;
+  removeRole: lambda.IFunction;
+}
+
 export interface ApiStackProps extends BaseStackProps {
   userPool: cognito.IUserPool;
   table: dynamodb.ITable;
+  lambdaFunctions: LambdaFunctions;
 }
 
 export class ApiStack extends BaseStack {
@@ -50,9 +73,9 @@ export class ApiStack extends BaseStack {
     });
 
     // Create API resources and methods
-    this.createEventRoutes(props.table);
-    this.createRegistrationRoutes(props.table);
-    this.createAdminRoutes(props.table);
+    this.createEventRoutes(props.lambdaFunctions);
+    this.createRegistrationRoutes(props.lambdaFunctions);
+    this.createAdminRoutes(props.lambdaFunctions);
 
     // Outputs
     this.addOutput('ApiEndpoint', this.api.url, 'API Gateway endpoint URL');
@@ -67,24 +90,24 @@ export class ApiStack extends BaseStack {
     return origins;
   }
 
-  private createEventRoutes(table: dynamodb.ITable): void {
+  private createEventRoutes(lambdaFunctions: LambdaFunctions): void {
     const events = this.api.root.addResource('events');
 
     // GET /events - List all events (authenticated)
-    events.addMethod('GET', this.createMockIntegration('listEvents'), {
+    events.addMethod('GET', new apigateway.LambdaIntegration(lambdaFunctions.listEvents), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
 
     // POST /events - Create event (Organizer/Admin)
-    events.addMethod('POST', this.createMockIntegration('createEvent'), {
+    events.addMethod('POST', new apigateway.LambdaIntegration(lambdaFunctions.createEvent), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
 
     // GET /events/my-events - Get user's created events
     const myEvents = events.addResource('my-events');
-    myEvents.addMethod('GET', this.createMockIntegration('myEvents'), {
+    myEvents.addMethod('GET', new apigateway.LambdaIntegration(lambdaFunctions.myEvents), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
@@ -93,62 +116,62 @@ export class ApiStack extends BaseStack {
     const eventById = events.addResource('{eventId}');
 
     // GET /events/{eventId} - Get event details
-    eventById.addMethod('GET', this.createMockIntegration('getEvent'), {
+    eventById.addMethod('GET', new apigateway.LambdaIntegration(lambdaFunctions.getEvent), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
 
     // PUT /events/{eventId} - Update event
-    eventById.addMethod('PUT', this.createMockIntegration('updateEvent'), {
+    eventById.addMethod('PUT', new apigateway.LambdaIntegration(lambdaFunctions.updateEvent), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
 
     // DELETE /events/{eventId} - Delete event
-    eventById.addMethod('DELETE', this.createMockIntegration('deleteEvent'), {
+    eventById.addMethod('DELETE', new apigateway.LambdaIntegration(lambdaFunctions.deleteEvent), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
   }
 
-  private createRegistrationRoutes(table: dynamodb.ITable): void {
+  private createRegistrationRoutes(lambdaFunctions: LambdaFunctions): void {
     const events = this.api.root.getResource('events')!;
     const eventById = events.getResource('{eventId}')!;
 
     // POST /events/{eventId}/register - Register for event
     const register = eventById.addResource('register');
-    register.addMethod('POST', this.createMockIntegration('registerForEvent'), {
+    register.addMethod('POST', new apigateway.LambdaIntegration(lambdaFunctions.register), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
 
     // DELETE /events/{eventId}/register - Cancel registration
-    register.addMethod('DELETE', this.createMockIntegration('cancelRegistration'), {
+    register.addMethod('DELETE', new apigateway.LambdaIntegration(lambdaFunctions.cancelRegistration), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
 
     // GET /events/{eventId}/registrations - Get event registrations (Creator/Admin)
     const registrations = eventById.addResource('registrations');
-    registrations.addMethod('GET', this.createMockIntegration('getEventRegistrations'), {
+    registrations.addMethod('GET', new apigateway.LambdaIntegration(lambdaFunctions.eventRegistrations), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
 
     // GET /registrations - Get user's registrations
     const userRegistrations = this.api.root.addResource('registrations');
-    userRegistrations.addMethod('GET', this.createMockIntegration('myRegistrations'), {
+    userRegistrations.addMethod('GET', new apigateway.LambdaIntegration(lambdaFunctions.listRegistrations), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
   }
 
-  private createAdminRoutes(table: dynamodb.ITable): void {
+  private createAdminRoutes(lambdaFunctions: LambdaFunctions): void {
     const admin = this.api.root.addResource('admin');
     const users = admin.addResource('users');
 
     // GET /admin/users - List all users (Admin only)
-    users.addMethod('GET', this.createMockIntegration('listUsers'), {
+    users.addMethod('GET', new apigateway.LambdaIntegration(lambdaFunctions.listUsers), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
@@ -156,7 +179,7 @@ export class ApiStack extends BaseStack {
     const userById = users.addResource('{userId}');
 
     // GET /admin/users/{userId} - Get user details
-    userById.addMethod('GET', this.createMockIntegration('getUser'), {
+    userById.addMethod('GET', new apigateway.LambdaIntegration(lambdaFunctions.getUser), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
@@ -165,7 +188,7 @@ export class ApiStack extends BaseStack {
     const roles = userById.addResource('roles');
 
     // POST /admin/users/{userId}/roles - Add role
-    roles.addMethod('POST', this.createMockIntegration('addRole'), {
+    roles.addMethod('POST', new apigateway.LambdaIntegration(lambdaFunctions.addRole), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
@@ -173,58 +196,10 @@ export class ApiStack extends BaseStack {
     const roleByName = roles.addResource('{role}');
 
     // DELETE /admin/users/{userId}/roles/{role} - Remove role
-    roleByName.addMethod('DELETE', this.createMockIntegration('removeRole'), {
+    roleByName.addMethod('DELETE', new apigateway.LambdaIntegration(lambdaFunctions.removeRole), {
       authorizer: this.authorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     });
   }
 
-  /**
-   * Create a mock integration for initial setup
-   * These will be replaced with actual Lambda integrations later
-   */
-  private createMockIntegration(operationName: string): apigateway.MockIntegration {
-    return new apigateway.MockIntegration({
-      integrationResponses: [
-        {
-          statusCode: '200',
-          responseTemplates: {
-            'application/json': JSON.stringify({
-              message: `${operationName} - Lambda not yet connected`,
-              operation: operationName,
-            }),
-          },
-          responseParameters: {
-            'method.response.header.Access-Control-Allow-Origin': "'*'",
-          },
-        },
-      ],
-      requestTemplates: {
-        'application/json': '{ "statusCode": 200 }',
-      },
-    });
-  }
-
-  /**
-   * Helper to add a Lambda integration to a method
-   * Will be used when connecting actual Lambda functions
-   */
-  public addLambdaIntegration(
-    resource: apigateway.IResource,
-    method: string,
-    lambdaFunction: lambda.IFunction,
-    options?: apigateway.MethodOptions
-  ): apigateway.Method {
-    return resource.addMethod(
-      method,
-      new apigateway.LambdaIntegration(lambdaFunction, {
-        proxy: true,
-      }),
-      {
-        authorizer: this.authorizer,
-        authorizationType: apigateway.AuthorizationType.COGNITO,
-        ...options,
-      }
-    );
-  }
 }
