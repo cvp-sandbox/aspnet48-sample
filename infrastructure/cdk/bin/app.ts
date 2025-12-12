@@ -5,6 +5,7 @@ import * as cdk from 'aws-cdk-lib';
 import { getConfig, stackName } from '../lib/config';
 import { DatabaseStack } from '../lib/database-stack';
 import { AuthStack } from '../lib/auth-stack';
+import { LambdaStack } from '../lib/lambda-stack';
 import { ApiStack } from '../lib/api-stack';
 
 const app = new cdk.App();
@@ -50,18 +51,47 @@ const authStack = new AuthStack(app, stackName('Auth', config), {
 });
 authStack.addDependency(databaseStack);
 
-// API Stack
+// Lambda Stack (depends on Database and Auth)
+const lambdaStack = new LambdaStack(app, stackName('Lambda', config), {
+  config,
+  env,
+  description: 'Event Registration System - Lambda Functions',
+  table: databaseStack.table,
+  userPool: authStack.userPool,
+});
+lambdaStack.addDependency(databaseStack);
+lambdaStack.addDependency(authStack);
+
+// API Stack (depends on Lambda for integrations)
 const apiStack = new ApiStack(app, stackName('API', config), {
   config,
   env,
   description: 'Event Registration System - API Gateway',
   userPool: authStack.userPool,
   table: databaseStack.table,
+  lambdaFunctions: {
+    // Event handlers
+    listEvents: lambdaStack.listEventsHandler,
+    getEvent: lambdaStack.getEventHandler,
+    createEvent: lambdaStack.createEventHandler,
+    updateEvent: lambdaStack.updateEventHandler,
+    deleteEvent: lambdaStack.deleteEventHandler,
+    myEvents: lambdaStack.myEventsHandler,
+    // Registration handlers
+    register: lambdaStack.registerHandler,
+    cancelRegistration: lambdaStack.cancelRegistrationHandler,
+    listRegistrations: lambdaStack.listRegistrationsHandler,
+    eventRegistrations: lambdaStack.eventRegistrationsHandler,
+    // Admin handlers
+    listUsers: lambdaStack.listUsersHandler,
+    getUser: lambdaStack.getUserHandler,
+    addRole: lambdaStack.addRoleHandler,
+    removeRole: lambdaStack.removeRoleHandler,
+  },
 });
 
 // Ensure proper deployment order
-apiStack.addDependency(databaseStack);
-apiStack.addDependency(authStack);
+apiStack.addDependency(lambdaStack);
 
 // Future stacks:
 // - WafStack (Task 2.2) - depends on apiStack
@@ -70,8 +100,9 @@ apiStack.addDependency(authStack);
 console.log('\n📋 Stacks to deploy:');
 console.log(`  - ${stackName('Database', config)}`);
 console.log(`  - ${stackName('Auth', config)}`);
+console.log(`  - ${stackName('Lambda', config)}`);
 console.log(`  - ${stackName('API', config)}`);
 console.log('\n');
 
 // Export for reference
-export { config, env, databaseStack, authStack, apiStack };
+export { config, env, databaseStack, authStack, lambdaStack, apiStack };
