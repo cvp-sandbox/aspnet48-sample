@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "next lint",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "setup:dev": "bash scripts/setup-env.sh development",
+    "setup:staging": "bash scripts/setup-env.sh staging",
+    "setup:prod": "bash scripts/setup-env.sh production"
   },
   "dependencies": {
     "next": "^14.1.0",
