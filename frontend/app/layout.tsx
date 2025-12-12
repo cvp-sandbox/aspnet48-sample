@@ -3,6 +3,11 @@ import { Inter } from 'next/font/google';
 
 import './globals.css';
 import { Providers } from '@/components/providers';
+import { configureAmplify, validateConfig } from '@/lib/amplify';
+
+// Configure Amplify on app initialization
+configureAmplify();
+validateConfig();
 
 const inter = Inter({ subsets: ['latin'] });
 

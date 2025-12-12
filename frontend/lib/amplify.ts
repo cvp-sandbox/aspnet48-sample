@@ -4,25 +4,28 @@ export function configureAmplify() {
   Amplify.configure({
     Auth: {
       Cognito: {
-        userPoolId: process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID || '',
-        userPoolClientId: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID || '',
+        userPoolId: process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID!,
+        userPoolClientId: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID!,
+        signUpVerificationMethod: 'code',
         loginWith: {
           email: true,
-          oauth: {
-            domain: process.env.NEXT_PUBLIC_COGNITO_DOMAIN || '',
-            scopes: ['email', 'profile', 'openid'],
-            redirectSignIn: [process.env.NEXT_PUBLIC_REDIRECT_SIGN_IN || 'http://localhost:3000'],
-            redirectSignOut: [process.env.NEXT_PUBLIC_REDIRECT_SIGN_OUT || 'http://localhost:3000'],
-            responseType: 'code',
-          },
         },
       },
     },
   });
 }
 
-export const amplifyConfig = {
-  userPoolId: process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID,
-  userPoolClientId: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID,
-  region: process.env.NEXT_PUBLIC_COGNITO_REGION || 'us-east-1',
-};
+// Validate required environment variables
+export function validateConfig(): void {
+  const required = [
+    'NEXT_PUBLIC_API_URL',
+    'NEXT_PUBLIC_COGNITO_USER_POOL_ID',
+    'NEXT_PUBLIC_COGNITO_CLIENT_ID',
+  ];
+
+  const missing = required.filter((key) => !process.env[key]);
+
+  if (missing.length > 0) {
+    console.warn(`Missing environment variables: ${missing.join(', ')}`);
+  }
+}
