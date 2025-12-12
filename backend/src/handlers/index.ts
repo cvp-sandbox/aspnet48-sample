@@ -1,3 +1,9 @@
+// Admin handlers
+export { handler as listUsersHandler } from './admin/listUsers';
+export { handler as getUserHandler } from './admin/getUser';
+export { handler as addRoleHandler } from './admin/addRole';
+export { handler as removeRoleHandler } from './admin/removeRole';
+
 // Event handlers
 export { handler as listEventsHandler } from './events/list';
 export { handler as getEventHandler } from './events/get';
