@@ -5,6 +5,7 @@ import * as cdk from 'aws-cdk-lib';
 import { getConfig, stackName } from '../lib/config';
 import { DatabaseStack } from '../lib/database-stack';
 import { AuthStack } from '../lib/auth-stack';
+import { ApiStack } from '../lib/api-stack';
 
 const app = new cdk.App();
 
@@ -47,15 +48,28 @@ const authStack = new AuthStack(app, stackName('Auth', config), {
   description: 'Event Registration System - Cognito Authentication',
 });
 
+// API Stack
+const apiStack = new ApiStack(app, stackName('API', config), {
+  config,
+  env,
+  description: 'Event Registration System - API Gateway',
+  userPool: authStack.userPool,
+  table: databaseStack.table,
+});
+
+// Ensure proper deployment order
+apiStack.addDependency(databaseStack);
+apiStack.addDependency(authStack);
+
 // Future stacks:
-// - ApiStack (Task 2.1) - depends on databaseStack and authStack
 // - WafStack (Task 2.2) - depends on apiStack
 // - FrontendStack - depends on apiStack and authStack
 
 console.log('\n📋 Stacks to deploy:');
 console.log(`  - ${stackName('Database', config)}`);
 console.log(`  - ${stackName('Auth', config)}`);
+console.log(`  - ${stackName('API', config)}`);
 console.log('\n');
 
 // Export for reference
-export { config, env, databaseStack, authStack };
+export { config, env, databaseStack, authStack, apiStack };
