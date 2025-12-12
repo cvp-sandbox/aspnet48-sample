@@ -25,7 +25,7 @@ export interface UserProfile {
 export interface Event {
   eventId: string;
   name: string;
-  description: string;
+  description?: string;
   eventDate: string; // ISO 8601 format
   location: string;
   maxAttendees: number; // 0 = unlimited
@@ -40,7 +40,7 @@ export interface EventRecord {
   SK: string; // METADATA
   eventId: string;
   name: string;
-  description: string;
+  description?: string;
   eventDate: string;
   location: string;
   maxAttendees: number;

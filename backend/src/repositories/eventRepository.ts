@@ -9,7 +9,7 @@ const USER_PREFIX = 'USER#';
 
 export interface CreateEventInput {
   name: string;
-  description: string;
+  description?: string;
   eventDate: string;
   location: string;
   maxAttendees: number;
