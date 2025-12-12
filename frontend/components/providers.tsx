@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { configureAmplify } from '@/lib/amplify';
+import { AuthProvider } from '@/components/layout/AuthProvider';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [isConfigured, setIsConfigured] = useState(false);
@@ -20,5 +21,5 @@ export function Providers({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return <AuthProvider>{children}</AuthProvider>;
 }
