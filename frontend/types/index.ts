@@ -52,6 +52,10 @@ export interface Registration {
   event?: Event;
 }
 
+export interface RegistrationWithEvent extends Registration {
+  event: Event;
+}
+
 // API types
 export interface ApiError {
   error: string;
