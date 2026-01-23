@@ -59,6 +59,16 @@ export default function EventDetailsPage() {
   const isCreator = user?.userId === event.createdBy;
   const canEdit = isCreator || isAdmin();
 
+  // Debug: log the values to understand the canEdit logic
+  console.log('[EventDetails] canEdit debug:', {
+    userId: user?.userId,
+    eventCreatedBy: event.createdBy,
+    isCreator,
+    isAdmin: isAdmin(),
+    userRoles: user?.roles,
+    canEdit,
+  });
+
   const handleDelete = async () => {
     if (!confirm('Are you sure you want to delete this event? This cannot be undone.')) {
       return;

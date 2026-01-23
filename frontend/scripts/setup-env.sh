@@ -8,11 +8,11 @@ STACK_PREFIX="EventSystem-${ENVIRONMENT}"
 
 echo "Fetching CDK stack outputs for ${ENVIRONMENT}..."
 
-# Get API endpoint
+# Get API endpoint (remove trailing slash)
 API_URL=$(aws cloudformation describe-stacks \
   --stack-name "${STACK_PREFIX}-API" \
   --query 'Stacks[0].Outputs[?OutputKey==`ApiEndpoint`].OutputValue' \
-  --output text)
+  --output text | sed 's:/*$::')
 
 # Get Cognito User Pool ID
 USER_POOL_ID=$(aws cloudformation describe-stacks \

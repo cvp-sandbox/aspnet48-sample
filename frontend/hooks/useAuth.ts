@@ -32,12 +32,18 @@ export function useAuth() {
       const idToken = session.tokens?.idToken;
       const payload = idToken?.payload;
 
+      // Debug: log the token payload to see what groups are present
+      console.log('[Auth] Token payload:', payload);
+      console.log('[Auth] cognito:groups:', payload?.['cognito:groups']);
+
       const user: User = {
         userId: cognitoUser.userId,
         email: (payload?.email as string) || '',
         username: cognitoUser.username,
         roles: parseRoles(payload?.['cognito:groups'] as string[] | undefined),
       };
+
+      console.log('[Auth] Parsed roles:', user.roles);
 
       setAuthState({
         user,

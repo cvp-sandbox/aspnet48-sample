@@ -105,18 +105,20 @@ export const userService = {
   /**
    * Sync user to DynamoDB after Cognito registration
    * Called by post-confirmation trigger
+   * @param userPoolId - The Cognito User Pool ID from the trigger event
    */
-  async syncUserFromCognito(userId: string, email: string, username: string): Promise<UserProfile> {
-    // Check if this is the first user
-    const { users } = await cognito.listAllUsers(1);
-    const isFirstUser = users.length <= 1;
+  async syncUserFromCognito(userId: string, email: string, username: string, userPoolId?: string): Promise<UserProfile> {
+    // Check if this is the first user by counting users in Admin group
+    // If no admins exist yet, this user becomes the first admin
+    const adminCount = await cognito.countUsersInGroup('Admin', userPoolId);
+    const isFirstUser = adminCount === 0;
 
     // Determine initial roles
     const roles: UserRole[] = isFirstUser ? ['Admin', 'User'] : ['User'];
 
     // Add to Cognito groups
     for (const role of roles) {
-      await cognito.addUserToGroup(userId, role);
+      await cognito.addUserToGroup(userId, role, userPoolId);
     }
 
     // Create user profile in DynamoDB

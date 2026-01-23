@@ -30,13 +30,15 @@ export const handler = async (event: CognitoPostConfirmationEvent): Promise<Cogn
   const username = event.userName;
 
   try {
-    console.log('Syncing user from Cognito', { userId, email, username });
+    // Get userPoolId from the event (Cognito provides this in triggers)
+    const userPoolId = event.userPoolId;
+    console.log('Syncing user from Cognito', { userId, email, username, userPoolId });
 
     // Use userService.syncUserFromCognito which:
     // - Checks if first user
     // - Assigns appropriate roles (Admin+User for first, User for others)
     // - Creates DynamoDB profile
-    await userService.syncUserFromCognito(userId, email, username);
+    await userService.syncUserFromCognito(userId, email, username, userPoolId);
 
     console.log('User sync completed successfully', { userId, email });
   } catch (error) {

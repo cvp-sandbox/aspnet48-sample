@@ -14,32 +14,36 @@ const client = new CognitoIdentityProviderClient({
   region: process.env.AWS_REGION || 'us-east-1',
 });
 
-const USER_POOL_ID = process.env.COGNITO_USER_POOL_ID || '';
+// Get userPoolId from environment or passed parameter
+// For Cognito triggers, the userPoolId should be passed from the event
+const getPoolId = (userPoolId?: string): string => {
+  return userPoolId || process.env.COGNITO_USER_POOL_ID || '';
+};
 
-export async function addUserToGroup(userId: string, groupName: UserRole): Promise<void> {
+export async function addUserToGroup(userId: string, groupName: UserRole, userPoolId?: string): Promise<void> {
   await client.send(
     new AdminAddUserToGroupCommand({
-      UserPoolId: USER_POOL_ID,
+      UserPoolId: getPoolId(userPoolId),
       Username: userId,
       GroupName: groupName,
     })
   );
 }
 
-export async function removeUserFromGroup(userId: string, groupName: UserRole): Promise<void> {
+export async function removeUserFromGroup(userId: string, groupName: UserRole, userPoolId?: string): Promise<void> {
   await client.send(
     new AdminRemoveUserFromGroupCommand({
-      UserPoolId: USER_POOL_ID,
+      UserPoolId: getPoolId(userPoolId),
       Username: userId,
       GroupName: groupName,
     })
   );
 }
 
-export async function getUserGroups(userId: string): Promise<UserRole[]> {
+export async function getUserGroups(userId: string, userPoolId?: string): Promise<UserRole[]> {
   const result = await client.send(
     new AdminListGroupsForUserCommand({
-      UserPoolId: USER_POOL_ID,
+      UserPoolId: getPoolId(userPoolId),
       Username: userId,
     })
   );
@@ -48,14 +52,15 @@ export async function getUserGroups(userId: string): Promise<UserRole[]> {
 
 export async function listAllUsers(
   limit?: number,
-  paginationToken?: string
+  paginationToken?: string,
+  userPoolId?: string
 ): Promise<{
   users: Array<{ userId: string; email: string; username: string; enabled: boolean }>;
   nextToken?: string;
 }> {
   const result = await client.send(
     new ListUsersCommand({
-      UserPoolId: USER_POOL_ID,
+      UserPoolId: getPoolId(userPoolId),
       Limit: limit || 60,
       PaginationToken: paginationToken,
     })
@@ -76,12 +81,13 @@ export async function listAllUsers(
 }
 
 export async function getUser(
-  userId: string
+  userId: string,
+  userPoolId?: string
 ): Promise<{ userId: string; email: string; username: string; enabled: boolean } | null> {
   try {
     const result = await client.send(
       new AdminGetUserCommand({
-        UserPoolId: USER_POOL_ID,
+        UserPoolId: getPoolId(userPoolId),
         Username: userId,
       })
     );
@@ -103,14 +109,14 @@ export async function getUser(
   }
 }
 
-export async function countUsersInGroup(groupName: UserRole): Promise<number> {
+export async function countUsersInGroup(groupName: UserRole, userPoolId?: string): Promise<number> {
   let count = 0;
   let nextToken: string | undefined;
 
   do {
     const result = await client.send(
       new ListUsersInGroupCommand({
-        UserPoolId: USER_POOL_ID,
+        UserPoolId: getPoolId(userPoolId),
         GroupName: groupName,
         NextToken: nextToken,
       })

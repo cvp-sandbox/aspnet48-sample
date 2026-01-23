@@ -60,7 +60,12 @@ export function EventForm({
 
     setIsSubmitting(true);
     try {
-      await onSubmit(formData);
+      // Convert datetime-local format to ISO 8601 format
+      const submitData = {
+        ...formData,
+        eventDate: new Date(formData.eventDate).toISOString(),
+      };
+      await onSubmit(submitData);
     } catch (err) {
       setError((err as Error).message);
       setIsSubmitting(false);

@@ -28,7 +28,8 @@ export const handler = async (event: ApiGatewayEvent): Promise<ApiResponse<{ eve
     // List events
     const events = await eventService.listEvents({ limit });
 
-    return success({ events });
+    // Return in paginated format expected by frontend
+    return success({ items: events, nextToken: undefined });
   } catch (error) {
     console.error('Error listing events:', error);
     return serverError(

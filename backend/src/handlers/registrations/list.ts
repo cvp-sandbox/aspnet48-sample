@@ -19,7 +19,8 @@ const listHandler: APIGatewayProxyHandler = async (event) => {
   const registrations = await registrationService.getMyRegistrations(auth.userId);
 
   return success({
-    registrations,
+    items: registrations,
+    nextToken: undefined,
     count: registrations.length,
   });
 };
