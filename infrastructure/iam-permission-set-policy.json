@@ -1,0 +1,206 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CloudFormationFull",
+      "Effect": "Allow",
+      "Action": "cloudformation:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "S3Full",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "IAMRoleManagement",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:GetRole",
+        "iam:UpdateRole",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::*:role/cdk-*",
+        "arn:aws:iam::*:role/EventSystem-*",
+        "arn:aws:iam::*:role/amplify-*",
+        "arn:aws:iam::*:role/apprunner-*"
+      ]
+    },
+    {
+      "Sid": "AmplifyServiceRoleManagement",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:GetRole",
+        "iam:UpdateRole",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:PassRole",
+        "iam:UpdateAssumeRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::*:role/amplify-*"
+    },
+    {
+      "Sid": "IAMServiceLinkedRoles",
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": [
+        "arn:aws:iam::*:role/aws-service-role/apprunner.amazonaws.com/*",
+        "arn:aws:iam::*:role/aws-service-role/rds.amazonaws.com/*",
+        "arn:aws:iam::*:role/aws-service-role/cloudfront.amazonaws.com/*",
+        "arn:aws:iam::*:role/aws-service-role/amplify.amazonaws.com/*",
+        "arn:aws:iam::*:role/aws-service-role/replication.dynamodb.amazonaws.com/*",
+        "arn:aws:iam::*:role/aws-service-role/ops.apigateway.amazonaws.com/*",
+        "arn:aws:iam::*:role/aws-service-role/elasticache.amazonaws.com/*"
+      ]
+    },
+    {
+      "Sid": "IAMPolicyManagement",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreatePolicy",
+        "iam:DeletePolicy",
+        "iam:GetPolicy",
+        "iam:GetPolicyVersion",
+        "iam:ListPolicyVersions",
+        "iam:CreatePolicyVersion",
+        "iam:DeletePolicyVersion"
+      ],
+      "Resource": "arn:aws:iam::*:policy/EventSystem-*"
+    },
+    {
+      "Sid": "IAMPassRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::*:role/cdk-*",
+        "arn:aws:iam::*:role/EventSystem-*",
+        "arn:aws:iam::*:role/amplify-*",
+        "arn:aws:iam::*:role/apprunner-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": [
+            "lambda.amazonaws.com",
+            "apigateway.amazonaws.com",
+            "cognito-idp.amazonaws.com",
+            "cloudformation.amazonaws.com",
+            "logs.amazonaws.com",
+            "amplify.amazonaws.com",
+            "apprunner.amazonaws.com",
+            "rds.amazonaws.com",
+            "bedrock.amazonaws.com",
+            "cloudfront.amazonaws.com",
+            "codedeploy.amazonaws.com",
+            "sqs.amazonaws.com",
+            "sns.amazonaws.com",
+            "ses.amazonaws.com"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "IAMReadOnly",
+      "Effect": "Allow",
+      "Action": ["iam:GetRole", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListRoles"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "SSMAndAppConfig",
+      "Effect": "Allow",
+      "Action": ["ssm:*", "appconfig:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ECRForCDK",
+      "Effect": "Allow",
+      "Action": "ecr:*",
+      "Resource": "arn:aws:ecr:*:*:repository/cdk-*"
+    },
+    {
+      "Sid": "ECRAuth",
+      "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ComputeServices",
+      "Effect": "Allow",
+      "Action": ["lambda:*", "apprunner:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DatabaseServices",
+      "Effect": "Allow",
+      "Action": ["dynamodb:*", "rds:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AuthServices",
+      "Effect": "Allow",
+      "Action": "cognito-idp:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "APIAndCDN",
+      "Effect": "Allow",
+      "Action": ["apigateway:*", "cloudfront:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "MessagingServices",
+      "Effect": "Allow",
+      "Action": ["sqs:*", "sns:*", "ses:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AIServices",
+      "Effect": "Allow",
+      "Action": "bedrock:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "DeploymentServices",
+      "Effect": "Allow",
+      "Action": ["amplify:*", "codedeploy:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "SecurityServices",
+      "Effect": "Allow",
+      "Action": "kms:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "Observability",
+      "Effect": "Allow",
+      "Action": "logs:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "STSAssumeRole",
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::*:role/cdk-*"
+    }
+  ]
+}
