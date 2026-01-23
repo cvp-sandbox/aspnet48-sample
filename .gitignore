@@ -10,6 +10,9 @@
 .vscode/
 _tmp/
 
+# Ignore CLAUDE.md as we will modify it for each persona
+CLAUDE.md
+
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
 
@@ -50,6 +53,9 @@ artifacts/
 **/Properties/launchSettings.json
 **/bin/
 **/obj/
+
+# Exception: Allow CDK bin directory
+!infrastructure/cdk/bin/
 
 # Visual Studio profiler
 *.psess
@@ -248,3 +254,46 @@ appsettings.local.json
 
 # Temporary files
 [Tt]emp/
+
+# Node.js / JavaScript / TypeScript
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+out/
+cdk.out/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test coverage
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Lock files (keep package-lock.json)
+yarn.lock
+pnpm-lock.yaml
+
+# Legacy .NET (keep for reference during migration)
+# src/EventRegistrationSystem/bin/
+# src/EventRegistrationSystem/obj/
