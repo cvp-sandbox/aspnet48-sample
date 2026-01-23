@@ -53,7 +53,7 @@ export function UserTable({ users, loading }: UserTableProps) {
     );
   }
 
-  if (users.length === 0) {
+  if (!users || users.length === 0) {
     return (
       <div className="border rounded-lg p-8 text-center text-muted-foreground">
         No users found
@@ -80,7 +80,7 @@ export function UserTable({ users, loading }: UserTableProps) {
                 <td className="px-4 py-3 text-sm">{user.username}</td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1">
-                    {user.roles.map((role) => (
+                    {(user.roles || []).map((role) => (
                       <span
                         key={role}
                         className={`px-2 py-1 rounded text-xs font-medium ${getRoleBadgeColor(role)}`}

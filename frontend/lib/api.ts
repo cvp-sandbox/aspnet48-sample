@@ -7,14 +7,18 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 async function getAuthHeaders(): Promise<Record<string, string>> {
   try {
     const session = await fetchAuthSession();
-    const token = session.tokens?.accessToken?.toString();
+    // Use ID token for Cognito User Pool authorizer (contains user claims)
+    const token = session.tokens?.idToken?.toString();
     if (token) {
+      console.log('[API] ID token present, length:', token.length);
       return {
-        Authorization: `Bearer ${token}`,
+        Authorization: token,
       };
+    } else {
+      console.warn('[API] No ID token found in session. tokens:', !!session.tokens);
     }
-  } catch {
-    // Not authenticated
+  } catch (err) {
+    console.error('[API] Error fetching auth session:', err);
   }
   return {};
 }
@@ -35,10 +39,10 @@ async function request<T>(
   });
 
   if (!response.ok) {
-    const error: ApiError = await response.json().catch(() => ({
-      error: `HTTP ${response.status}: ${response.statusText}`,
-    }));
-    throw new Error(error.error || 'An error occurred');
+    const errorBody = await response.json().catch(() => ({}));
+    // Handle both {error: "..."} and {message: "..."} formats (API Gateway uses "message")
+    const errorMessage = errorBody.error || errorBody.message || `HTTP ${response.status}: ${response.statusText}`;
+    throw new Error(errorMessage);
   }
 
   if (response.status === 204) {
@@ -58,32 +62,42 @@ export const eventsApi = {
     return request<PaginatedResponse<Event>>(`/events${queryString ? `?${queryString}` : ''}`);
   },
 
-  get: (eventId: string) => request<Event>(`/events/${eventId}`),
+  get: async (eventId: string) => {
+    const response = await request<{ event: Event }>(`/events/${eventId}`);
+    return response.event;
+  },
 
-  create: (data: {
+  create: async (data: {
     name: string;
     description: string;
     eventDate: string;
     location: string;
     maxAttendees: number;
-  }) =>
-    request<Event>('/events', {
+  }) => {
+    const response = await request<{ event: Event }>('/events', {
       method: 'POST',
       body: JSON.stringify(data),
-    }),
+    });
+    return response.event;
+  },
 
-  update: (eventId: string, data: Partial<Event>) =>
-    request<Event>(`/events/${eventId}`, {
+  update: async (eventId: string, data: Partial<Event>) => {
+    const response = await request<{ event: Event }>(`/events/${eventId}`, {
       method: 'PUT',
       body: JSON.stringify(data),
-    }),
+    });
+    return response.event;
+  },
 
   delete: (eventId: string) =>
     request<void>(`/events/${eventId}`, {
       method: 'DELETE',
     }),
 
-  myEvents: () => request<PaginatedResponse<Event>>('/events/my-events'),
+  myEvents: async () => {
+    const response = await request<{ events: Event[] }>('/events/my-events');
+    return { items: response.events, nextToken: undefined };
+  },
 };
 
 // Registration API
@@ -106,12 +120,18 @@ export const registrationsApi = {
 
 // Admin API
 export const adminApi = {
-  listUsers: (params?: { limit?: number; nextToken?: string }) => {
+  listUsers: async (params?: { limit?: number; nextToken?: string }): Promise<PaginatedResponse<User>> => {
     const query = new URLSearchParams();
     if (params?.limit) query.set('limit', params.limit.toString());
     if (params?.nextToken) query.set('nextToken', params.nextToken);
     const queryString = query.toString();
-    return request<PaginatedResponse<User>>(`/admin/users${queryString ? `?${queryString}` : ''}`);
+    // Backend returns { users: [...], count, nextToken } but PaginatedResponse expects { items: [...] }
+    const response = await request<{ users: User[]; count: number; nextToken?: string }>(`/admin/users${queryString ? `?${queryString}` : ''}`);
+    return {
+      items: response.users || [],
+      count: response.count || 0,
+      nextToken: response.nextToken,
+    };
   },
 
   getUser: (userId: string) => request<User & { roles: string[] }>(`/admin/users/${userId}`),

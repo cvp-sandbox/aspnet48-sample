@@ -41,9 +41,9 @@ export default function AdminDashboard() {
     );
   }
 
-  const totalUsers = users.length;
-  const adminCount = users.filter((u) => u.roles.includes('Admin')).length;
-  const organizerCount = users.filter((u) => u.roles.includes('Organizer')).length;
+  const totalUsers = users?.length || 0;
+  const adminCount = users?.filter((u) => u.roles?.includes('Admin')).length || 0;
+  const organizerCount = users?.filter((u) => u.roles?.includes('Organizer')).length || 0;
 
   return (
     <div className="container mx-auto px-4 py-8">

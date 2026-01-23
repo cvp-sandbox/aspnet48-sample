@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { configureAmplify } from '@/lib/amplify';
 import { AuthProvider } from '@/components/layout/AuthProvider';
+import { Navbar } from '@/components/layout/Navbar';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [isConfigured, setIsConfigured] = useState(false);
@@ -21,5 +22,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <AuthProvider>{children}</AuthProvider>;
+  return (
+    <AuthProvider>
+      <Navbar />
+      <main>{children}</main>
+    </AuthProvider>
+  );
 }
