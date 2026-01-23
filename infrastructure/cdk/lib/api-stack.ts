@@ -3,6 +3,7 @@ import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 
 import { BaseStack, BaseStackProps } from './base-stack';
@@ -42,6 +43,13 @@ export class ApiStack extends BaseStack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
 
+    // Create access log group for API Gateway
+    const accessLogGroup = new logs.LogGroup(this, 'ApiAccessLogs', {
+      logGroupName: `/aws/apigateway/${this.resourceName('api')}/access-logs`,
+      retention: logs.RetentionDays.ONE_WEEK,
+      removalPolicy: this.getRemovalPolicy(),
+    });
+
     // Create REST API
     this.api = new apigateway.RestApi(this, 'EventSystemApi', {
       restApiName: this.resourceName('api'),
@@ -50,6 +58,21 @@ export class ApiStack extends BaseStack {
         stageName: this.config.envName,
         throttlingBurstLimit: 100,
         throttlingRateLimit: 50,
+        // Enable access logging
+        accessLogDestination: new apigateway.LogGroupLogDestination(accessLogGroup),
+        accessLogFormat: apigateway.AccessLogFormat.jsonWithStandardFields({
+          caller: true,
+          httpMethod: true,
+          ip: true,
+          protocol: true,
+          requestTime: true,
+          resourcePath: true,
+          responseLength: true,
+          status: true,
+          user: true,
+        }),
+        // Enable X-Ray tracing
+        tracingEnabled: true,
       },
       defaultCorsPreflightOptions: {
         allowOrigins: this.getAllowedOrigins(),
@@ -72,6 +95,9 @@ export class ApiStack extends BaseStack {
       identitySource: 'method.request.header.Authorization',
     });
 
+    // Add CORS headers to Gateway Responses (error responses)
+    this.addCorsToGatewayResponses();
+
     // Create API resources and methods
     this.createEventRoutes(props.lambdaFunctions);
     this.createRegistrationRoutes(props.lambdaFunctions);
@@ -88,6 +114,48 @@ export class ApiStack extends BaseStack {
       origins.push(`https://${this.config.domainName}`);
     }
     return origins;
+  }
+
+  private addCorsToGatewayResponses(): void {
+    // CORS headers must be added to Gateway Responses so that error responses
+    // (like 401 Unauthorized) include proper CORS headers for browser compatibility
+    // Note: CDK adds 'gatewayresponse.header.' prefix automatically, so we just use header names
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': `'${this.getAllowedOrigins()[0]}'`,
+      'Access-Control-Allow-Headers': "'Content-Type,Authorization,X-Amz-Date,X-Api-Key,X-Amz-Security-Token'",
+      'Access-Control-Allow-Methods': "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'",
+      'Access-Control-Allow-Credentials': "'true'",
+    };
+
+    // Add CORS to DEFAULT_4XX (covers most client errors including 401)
+    this.api.addGatewayResponse('Default4XX', {
+      type: apigateway.ResponseType.DEFAULT_4XX,
+      responseHeaders: corsHeaders,
+    });
+
+    // Add CORS to DEFAULT_5XX (server errors)
+    this.api.addGatewayResponse('Default5XX', {
+      type: apigateway.ResponseType.DEFAULT_5XX,
+      responseHeaders: corsHeaders,
+    });
+
+    // Add CORS specifically to UNAUTHORIZED (Cognito authorizer failures)
+    this.api.addGatewayResponse('Unauthorized', {
+      type: apigateway.ResponseType.UNAUTHORIZED,
+      responseHeaders: corsHeaders,
+    });
+
+    // Add CORS to EXPIRED_TOKEN
+    this.api.addGatewayResponse('ExpiredToken', {
+      type: apigateway.ResponseType.EXPIRED_TOKEN,
+      responseHeaders: corsHeaders,
+    });
+
+    // Add CORS to ACCESS_DENIED
+    this.api.addGatewayResponse('AccessDenied', {
+      type: apigateway.ResponseType.ACCESS_DENIED,
+      responseHeaders: corsHeaders,
+    });
   }
 
   private createEventRoutes(lambdaFunctions: LambdaFunctions): void {

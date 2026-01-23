@@ -23,6 +23,24 @@ export abstract class BaseStack extends cdk.Stack {
   }
 
   /**
+   * Get the appropriate removal policy based on environment configuration.
+   * - Production: RETAIN (preserves resources on stack deletion)
+   * - Dev/Staging: DESTROY (cleans up resources on stack deletion)
+   */
+  protected getRemovalPolicy(): cdk.RemovalPolicy {
+    return this.config.enableCleanupOnDestroy
+      ? cdk.RemovalPolicy.DESTROY
+      : cdk.RemovalPolicy.RETAIN;
+  }
+
+  /**
+   * Check if this environment should auto-delete resources on stack destroy
+   */
+  protected shouldAutoDelete(): boolean {
+    return this.config.enableCleanupOnDestroy;
+  }
+
+  /**
    * Add standard outputs for the stack
    */
   protected addOutput(name: string, value: string, description?: string): void {

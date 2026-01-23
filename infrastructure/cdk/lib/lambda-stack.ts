@@ -1,9 +1,11 @@
 import * as cdk from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
+import * as path from 'path';
 
 import { BaseStack, BaseStackProps } from './base-stack';
 
@@ -14,24 +16,24 @@ export interface LambdaStackProps extends BaseStackProps {
 
 export class LambdaStack extends BaseStack {
   // Event handlers
-  public readonly listEventsHandler: lambda.Function;
-  public readonly getEventHandler: lambda.Function;
-  public readonly createEventHandler: lambda.Function;
-  public readonly updateEventHandler: lambda.Function;
-  public readonly deleteEventHandler: lambda.Function;
-  public readonly myEventsHandler: lambda.Function;
+  public readonly listEventsHandler: NodejsFunction;
+  public readonly getEventHandler: NodejsFunction;
+  public readonly createEventHandler: NodejsFunction;
+  public readonly updateEventHandler: NodejsFunction;
+  public readonly deleteEventHandler: NodejsFunction;
+  public readonly myEventsHandler: NodejsFunction;
 
   // Registration handlers
-  public readonly registerHandler: lambda.Function;
-  public readonly cancelRegistrationHandler: lambda.Function;
-  public readonly listRegistrationsHandler: lambda.Function;
-  public readonly eventRegistrationsHandler: lambda.Function;
+  public readonly registerHandler: NodejsFunction;
+  public readonly cancelRegistrationHandler: NodejsFunction;
+  public readonly listRegistrationsHandler: NodejsFunction;
+  public readonly eventRegistrationsHandler: NodejsFunction;
 
   // Admin handlers
-  public readonly listUsersHandler: lambda.Function;
-  public readonly getUserHandler: lambda.Function;
-  public readonly addRoleHandler: lambda.Function;
-  public readonly removeRoleHandler: lambda.Function;
+  public readonly listUsersHandler: NodejsFunction;
+  public readonly getUserHandler: NodejsFunction;
+  public readonly addRoleHandler: NodejsFunction;
+  public readonly removeRoleHandler: NodejsFunction;
 
   constructor(scope: Construct, id: string, props: LambdaStackProps) {
     super(scope, id, props);
@@ -44,110 +46,129 @@ export class LambdaStack extends BaseStack {
       NODE_OPTIONS: '--enable-source-maps',
     };
 
+    // Path to backend source directory
+    const backendDir = path.join(__dirname, '../../..', 'backend', 'src');
+
     // Helper function to create Lambda functions with consistent settings
+    // Uses NodejsFunction which bundles dependencies with esbuild
     const createHandler = (
       name: string,
-      handlerPath: string,
+      entryFile: string,
       description: string
-    ): lambda.Function => {
-      return new lambda.Function(this, name, {
+    ): NodejsFunction => {
+      const functionName = this.resourceName(name.toLowerCase());
+
+      // Create explicit log group with proper removal policy
+      const logGroup = new logs.LogGroup(this, `${name}Logs`, {
+        logGroupName: `/aws/lambda/${functionName}`,
+        retention: logs.RetentionDays.ONE_WEEK,
+        removalPolicy: this.getRemovalPolicy(),
+      });
+
+      return new NodejsFunction(this, name, {
         runtime: lambda.Runtime.NODEJS_20_X,
-        handler: handlerPath,
-        code: lambda.Code.fromAsset('../backend/dist'),
-        functionName: this.resourceName(name.toLowerCase()),
+        entry: path.join(backendDir, entryFile),
+        handler: 'handler',
+        functionName,
         description,
-        timeout: cdk.Duration.seconds(30),
-        memorySize: 256,
+        timeout: cdk.Duration.seconds(this.config.lambdaTimeout),
+        memorySize: this.config.lambdaMemorySize,
         environment: commonEnv,
-        logRetention: logs.RetentionDays.ONE_WEEK,
+        logGroup, // Use explicit log group instead of logRetention
         tracing: lambda.Tracing.ACTIVE,
+        bundling: {
+          minify: true,
+          sourceMap: true,
+          externalModules: ['@aws-sdk/*'], // AWS SDK v3 is included in Lambda runtime
+          forceDockerBundling: false, // Use local esbuild instead of Docker
+        },
       });
     };
 
     // Event handlers
     this.listEventsHandler = createHandler(
       'ListEvents',
-      'handlers/events/list.handler',
+      'handlers/events/list.ts',
       'List all events with optional filtering and pagination'
     );
 
     this.getEventHandler = createHandler(
       'GetEvent',
-      'handlers/events/get.handler',
+      'handlers/events/get.ts',
       'Get details of a specific event by ID'
     );
 
     this.createEventHandler = createHandler(
       'CreateEvent',
-      'handlers/events/create.handler',
+      'handlers/events/create.ts',
       'Create a new event (Organizer/Admin only)'
     );
 
     this.updateEventHandler = createHandler(
       'UpdateEvent',
-      'handlers/events/update.handler',
+      'handlers/events/update.ts',
       'Update an existing event (Creator/Admin only)'
     );
 
     this.deleteEventHandler = createHandler(
       'DeleteEvent',
-      'handlers/events/delete.handler',
+      'handlers/events/delete.ts',
       'Delete an event (Creator/Admin only)'
     );
 
     this.myEventsHandler = createHandler(
       'MyEvents',
-      'handlers/events/myEvents.handler',
+      'handlers/events/myEvents.ts',
       'Get events created by the authenticated user'
     );
 
     // Registration handlers
     this.registerHandler = createHandler(
       'Register',
-      'handlers/registrations/register.handler',
+      'handlers/registrations/register.ts',
       'Register the authenticated user for an event'
     );
 
     this.cancelRegistrationHandler = createHandler(
       'CancelRegistration',
-      'handlers/registrations/cancel.handler',
+      'handlers/registrations/cancel.ts',
       'Cancel event registration for the authenticated user'
     );
 
     this.listRegistrationsHandler = createHandler(
       'ListRegistrations',
-      'handlers/registrations/list.handler',
+      'handlers/registrations/list.ts',
       'List all registrations for the authenticated user'
     );
 
     this.eventRegistrationsHandler = createHandler(
       'EventRegistrations',
-      'handlers/registrations/eventRegistrations.handler',
+      'handlers/registrations/eventRegistrations.ts',
       'List all registrations for a specific event (Creator/Admin only)'
     );
 
     // Admin handlers
     this.listUsersHandler = createHandler(
       'ListUsers',
-      'handlers/admin/listUsers.handler',
+      'handlers/admin/listUsers.ts',
       'List all users in the system (Admin only)'
     );
 
     this.getUserHandler = createHandler(
       'GetUser',
-      'handlers/admin/getUser.handler',
+      'handlers/admin/getUser.ts',
       'Get details of a specific user (Admin only)'
     );
 
     this.addRoleHandler = createHandler(
       'AddRole',
-      'handlers/admin/addRole.handler',
+      'handlers/admin/addRole.ts',
       'Add a role to a user (Admin only)'
     );
 
     this.removeRoleHandler = createHandler(
       'RemoveRole',
-      'handlers/admin/removeRole.handler',
+      'handlers/admin/removeRole.ts',
       'Remove a role from a user (Admin only)'
     );
 

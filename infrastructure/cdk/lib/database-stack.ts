@@ -26,12 +26,12 @@ export class DatabaseStack extends BaseStack {
         type: dynamodb.AttributeType.STRING,
       },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-      removalPolicy: this.config.envName === 'prod'
-        ? cdk.RemovalPolicy.RETAIN
-        : cdk.RemovalPolicy.DESTROY,
+      removalPolicy: this.getRemovalPolicy(),
       pointInTimeRecovery: this.config.enablePointInTimeRecovery,
       encryption: dynamodb.TableEncryption.AWS_MANAGED,
-      contributorInsightsEnabled: this.config.envName === 'prod',
+      contributorInsightsEnabled: !this.config.enableCleanupOnDestroy, // Only for production
+      // Enable deletion protection for production
+      deletionProtection: !this.config.enableCleanupOnDestroy,
     });
 
     // GSI1: EventsByDate - List all events ordered by date

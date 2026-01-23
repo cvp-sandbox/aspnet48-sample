@@ -2,7 +2,7 @@
 import 'source-map-support/register';
 import * as cdk from 'aws-cdk-lib';
 
-import { getConfig, stackName } from '../lib/config';
+import { getConfig, stackName, validateConfig } from '../lib/config';
 import { DatabaseStack } from '../lib/database-stack';
 import { AuthStack } from '../lib/auth-stack';
 import { LambdaStack } from '../lib/lambda-stack';
@@ -14,8 +14,15 @@ const app = new cdk.App();
 const environment = app.node.tryGetContext('environment') || process.env.ENVIRONMENT || 'development';
 const config = getConfig(environment);
 
+// Validate configuration
+validateConfig(config);
+
+console.log(`\n======================================`);
 console.log(`Deploying to environment: ${config.envName}`);
 console.log(`Region: ${config.region}`);
+console.log(`Account: ${config.account || 'Not set (will use default)'}`);
+console.log(`Cleanup on destroy: ${config.enableCleanupOnDestroy ? 'ENABLED (resources will be deleted)' : 'DISABLED (resources retained)'}`);
+console.log(`======================================\n`);
 
 // Define environment for all stacks
 const env: cdk.Environment = {
@@ -102,6 +109,20 @@ console.log(`  - ${stackName('Database', config)}`);
 console.log(`  - ${stackName('Auth', config)}`);
 console.log(`  - ${stackName('Lambda', config)}`);
 console.log(`  - ${stackName('API', config)}`);
+
+console.log('\n📝 Deployment commands:');
+console.log(`  Deploy:   npm run deploy:${environment === 'development' ? 'dev' : environment}`);
+console.log(`  Preview:  npm run diff`);
+console.log(`  Destroy:  npm run destroy`);
+
+if (config.enableCleanupOnDestroy) {
+  console.log('\n⚠️  Warning: This environment will DELETE all resources on stack destroy.');
+  console.log('   For production, use enableCleanupOnDestroy: false to retain data.');
+} else {
+  console.log('\n✅ Production mode: Resources will be RETAINED on stack destroy.');
+  console.log('   DynamoDB table and Cognito user pool have deletion protection enabled.');
+}
+
 console.log('\n');
 
 // Export for reference

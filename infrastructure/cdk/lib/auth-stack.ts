@@ -2,6 +2,7 @@ import * as cdk from 'aws-cdk-lib';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 
 import { BaseStack, BaseStackProps } from './base-stack';
@@ -23,33 +24,7 @@ export class AuthStack extends BaseStack {
   constructor(scope: Construct, id: string, props: AuthStackProps) {
     super(scope, id, props);
 
-    // Create Lambda functions for Cognito triggers
-    const postConfirmationFn = new lambda.Function(this, 'PostConfirmation', {
-      runtime: lambda.Runtime.NODEJS_20_X,
-      handler: 'handlers/triggers/postConfirmation.handler',
-      code: lambda.Code.fromAsset('../backend/dist'),
-      functionName: this.resourceName('post-confirmation'),
-      description: 'Cognito post-confirmation trigger for user setup',
-      timeout: cdk.Duration.seconds(30),
-      environment: {
-        DYNAMODB_TABLE_NAME: props.table.tableName,
-        AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1',
-      },
-    });
-
-    const preTokenGenerationFn = new lambda.Function(this, 'PreTokenGeneration', {
-      runtime: lambda.Runtime.NODEJS_20_X,
-      handler: 'handlers/triggers/preTokenGeneration.handler',
-      code: lambda.Code.fromAsset('../backend/dist'),
-      functionName: this.resourceName('pre-token-generation'),
-      description: 'Cognito pre-token-generation trigger for custom claims',
-      timeout: cdk.Duration.seconds(10),
-      environment: {
-        AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1',
-      },
-    });
-
-    // Create User Pool
+    // Create User Pool FIRST (without triggers to avoid circular dependency)
     this.userPool = new cognito.UserPool(this, 'UserPool', {
       userPoolName: this.resourceName('users'),
       selfSignUpEnabled: true,
@@ -78,9 +53,9 @@ export class AuthStack extends BaseStack {
         requireSymbols: false,
       },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
-      removalPolicy: this.config.envName === 'prod'
-        ? cdk.RemovalPolicy.RETAIN
-        : cdk.RemovalPolicy.DESTROY,
+      removalPolicy: this.getRemovalPolicy(),
+      // Enable deletion protection for production
+      deletionProtection: !this.config.enableCleanupOnDestroy,
 
       // MFA Configuration - Optional
       mfa: cognito.Mfa.OPTIONAL,
@@ -92,32 +67,81 @@ export class AuthStack extends BaseStack {
       // Email configuration
       email: cognito.UserPoolEmail.withCognito(),
 
-      // Lambda triggers
-      lambdaTriggers: {
-        postConfirmation: postConfirmationFn,
-        preTokenGeneration: preTokenGenerationFn,
+      // NOTE: Lambda triggers added below after IAM permissions are configured
+    });
+
+    // Log retention for trigger functions
+    const logRetention = logs.RetentionDays.ONE_WEEK;
+
+    // Create Lambda functions for Cognito triggers
+    // NOTE: userPoolId is NOT in environment to avoid circular dependency
+    // The Lambda gets userPoolId from the Cognito trigger event at runtime
+    const postConfirmationFn = new lambda.Function(this, 'PostConfirmation', {
+      runtime: lambda.Runtime.NODEJS_20_X,
+      handler: 'handlers/triggers/postConfirmation.handler',
+      code: lambda.Code.fromAsset('../backend/dist'),
+      functionName: this.resourceName('post-confirmation'),
+      description: 'Cognito post-confirmation trigger for user setup',
+      timeout: cdk.Duration.seconds(30),
+      environment: {
+        DYNAMODB_TABLE_NAME: props.table.tableName,
+        AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1',
       },
+      logGroup: new logs.LogGroup(this, 'PostConfirmationLogs', {
+        logGroupName: `/aws/lambda/${this.resourceName('post-confirmation')}`,
+        retention: logRetention,
+        removalPolicy: this.getRemovalPolicy(),
+      }),
+    });
+
+    const preTokenGenerationFn = new lambda.Function(this, 'PreTokenGeneration', {
+      runtime: lambda.Runtime.NODEJS_20_X,
+      handler: 'handlers/triggers/preTokenGeneration.handler',
+      code: lambda.Code.fromAsset('../backend/dist'),
+      functionName: this.resourceName('pre-token-generation'),
+      description: 'Cognito pre-token-generation trigger for custom claims',
+      timeout: cdk.Duration.seconds(10),
+      environment: {
+        AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1',
+      },
+      logGroup: new logs.LogGroup(this, 'PreTokenGenerationLogs', {
+        logGroupName: `/aws/lambda/${this.resourceName('pre-token-generation')}`,
+        retention: logRetention,
+        removalPolicy: this.getRemovalPolicy(),
+      }),
     });
 
     // Grant permissions to Lambda functions
-
     // Post-confirmation needs to:
     // 1. Read/write to DynamoDB (create user profile)
     // 2. Add users to Cognito groups
     // 3. List users (to check if first user)
     props.table.grantReadWriteData(postConfirmationFn);
+
+    // Use a constructed ARN pattern to avoid circular dependency
+    // The actual userPoolId will be resolved at deploy time
+    const cognitoArnPattern = cdk.Stack.of(this).formatArn({
+      service: 'cognito-idp',
+      resource: 'userpool',
+      resourceName: '*',
+    });
+
     postConfirmationFn.addToRolePolicy(new cdk.aws_iam.PolicyStatement({
       effect: cdk.aws_iam.Effect.ALLOW,
       actions: [
         'cognito-idp:AdminAddUserToGroup',
         'cognito-idp:ListUsers',
         'cognito-idp:AdminListGroupsForUser',
+        'cognito-idp:ListUsersInGroup',
       ],
-      resources: [this.userPool.userPoolArn],
+      resources: [cognitoArnPattern],
     }));
 
-    // Add COGNITO_USER_POOL_ID to post-confirmation environment after user pool creation
-    postConfirmationFn.addEnvironment('COGNITO_USER_POOL_ID', this.userPool.userPoolId);
+    // Add Lambda triggers to UserPool
+    this.userPool.addTrigger(cognito.UserPoolOperation.POST_CONFIRMATION, postConfirmationFn);
+    this.userPool.addTrigger(cognito.UserPoolOperation.PRE_TOKEN_GENERATION, preTokenGenerationFn);
+    // NOTE: COGNITO_USER_POOL_ID is passed from the trigger event, not environment
+    // This avoids circular dependency between UserPool and Lambda
 
     // Create User Pool Domain for hosted UI
     this.userPoolDomain = this.userPool.addDomain('Domain', {
@@ -180,6 +204,10 @@ export class AuthStack extends BaseStack {
     this.addOutput('UserPoolClientId', this.userPoolClient.userPoolClientId, 'Cognito App Client ID');
     this.addOutput('UserPoolDomain', this.userPoolDomain.domainName, 'Cognito Domain');
     this.addOutput('CognitoRegion', cdk.Stack.of(this).region, 'Cognito Region');
+
+    // Hosted UI URL for OAuth flows
+    const hostedUiUrl = `https://${this.userPoolDomain.domainName}.auth.${cdk.Stack.of(this).region}.amazoncognito.com`;
+    this.addOutput('HostedUiUrl', hostedUiUrl, 'Cognito Hosted UI URL');
   }
 
   private getCallbackUrls(): string[] {
